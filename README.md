@@ -10,7 +10,8 @@ damage experiments to compare its theoretical limits with simulation.
 Phase 1 (done): arithmetic in the finite field GF(256), and polynomials over it.
 Phase 2 (done): Reed–Solomon encoder, and decoder for errors and erasures.
 Phase 3 (done): random damage, simulation against theory.
-Burst damage and the damage map come next.
+Phase 4 (done): burst damage, with and without interleaving.
+The damage map comes next.
 
 ## The field GF(256)
 
@@ -75,6 +76,44 @@ parity of small symbols for detecting wrong decodings (version 1-L is specified
 to correct 2 symbols, not 3), so a standard reader can give up earlier.
 
 To reproduce (takes a few minutes): `.venv/bin/python -m experiments.random_damage`
+
+## Burst damage and interleaving
+
+Stains (squares) and scratches (straight lines) are drawn on the real module grid
+of a version 4 QR symbol and flip every module they cover. The same damage is
+applied to the Reed–Solomon blocks interleaved, as the standard requires, and
+simply concatenated. A third run scatters the same number of modules at random.
+
+![Decoding success against burst size](figures/burst_damage.png)
+
+1. **Scattered damage is the worst kind.** The code counts symbols, not modules,
+   and a burst puts many damaged modules into few symbols. At level H, a 10 × 10
+   stain damages 16 of 100 symbols on average and is always decoded. The same
+   number of modules, scattered, damages 58 symbols and is decoded in 1% of trials.
+2. **Interleaving matters for bursts.** Without it, a burst concentrates in one
+   block. At level H, every stain up to 12 × 12 modules is decoded wherever it
+   falls, against 5 × 5 without interleaving.
+
+| Level | Blocks | t | Largest stain always decoded, interleaved | Not interleaved |
+|---|---|---|---|---|
+| M | 2 × 50 symbols | 9 | 7 × 7 | 5 × 5 |
+| Q | 2 × 50 symbols | 13 | 11 × 11 | 7 × 7 |
+| H | 4 × 25 symbols | 8 | 12 × 12 | 5 × 5 |
+
+The table comes from trying every stain position. For scattered damage the line
+is also exact: a generating function counts the module patterns that leave every
+block decodable. The binomial formula is only approximate there, because a fixed
+number of flipped modules is not independent. Of 33 simulated stain points that
+can be tested, 31 lie within 1.96 standard errors of the exact value.
+
+The module layout is checked against symbols made by the `qrcode` library (tests
+only): reading their codewords through it gives valid Reed–Solomon blocks.
+
+Limitations: damage inverts modules, while a real stain blackens them and leaves
+about half unchanged. Function patterns are assumed to be read correctly, and
+damage to them is ignored. Only levels with blocks of equal length are used.
+
+To reproduce (takes several minutes): `.venv/bin/python -m experiments.burst_damage`
 
 ## Development
 

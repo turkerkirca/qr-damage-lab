@@ -12,7 +12,7 @@ license = { text = "MIT" }
 dependencies = ["numpy", "matplotlib"]
 
 [project.optional-dependencies]
-dev = ["pytest", "reedsolo"]
+dev = ["pytest", "reedsolo", "qrcode"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
