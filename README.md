@@ -7,8 +7,8 @@ damage experiments to compare its theoretical limits with simulation.
 
 ## Status
 
-Phase 1 (in progress): arithmetic in the finite field GF(256) is done.
-Polynomials, the encoder/decoder and the damage experiments come next.
+Phase 1 (done): arithmetic in the finite field GF(256), and polynomials over it.
+The encoder/decoder and the damage experiments come next.
 
 ## The field GF(256)
 
@@ -16,8 +16,16 @@ Each byte is a polynomial of degree at most 7 over GF(2). Addition is XOR.
 Multiplication is taken modulo x⁸ + x⁴ + x³ + x² + 1 (`0x11D`), the polynomial
 used by the QR standard. This polynomial is primitive, so α = 2 generates all
 255 nonzero elements, and products reduce to adding discrete logarithms. The
-tests check the field axioms exhaustively, against an independent
-shift-and-reduce multiplication.
+tests compare all 65 536 products with an independent shift-and-reduce
+multiplication. Associativity and distributivity are checked on random triples.
+
+## Polynomials over GF(256)
+
+A Reed–Solomon codeword is a polynomial with coefficients in GF(256).
+Evaluation uses Horner's scheme, and long division gives the remainder that
+becomes the parity symbols. The tests compare products with pointwise
+multiplication at all 256 field elements, and reproduce generator polynomials
+and a parity block published for QR codes.
 
 ## Development
 
