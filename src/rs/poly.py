@@ -75,3 +75,13 @@ def divmod(p: Poly, d: Poly) -> tuple[Poly, Poly]:
         for j in range(1, len(d)):
             work[i + j] = gf256.sub(work[i + j], gf256.mul(factor, d[j]))
     return normalize(work[:n_steps]), normalize(work[n_steps:])
+
+
+def derivative(p: Poly) -> Poly:
+    """Return the formal derivative of p.
+
+    The coefficient of x^(k-1) is k times the coefficient of x^k. In
+    characteristic 2 this keeps odd k and kills even k.
+    """
+    n = len(p) - 1
+    return normalize([c if (n - i) % 2 else 0 for i, c in enumerate(p[:-1])])

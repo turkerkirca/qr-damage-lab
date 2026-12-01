@@ -8,8 +8,8 @@ damage experiments to compare its theoretical limits with simulation.
 ## Status
 
 Phase 1 (done): arithmetic in the finite field GF(256), and polynomials over it.
-Phase 2 (in progress): the encoder is done. The decoder and the damage
-experiments come next.
+Phase 2 (done): Reed–Solomon encoder, and decoder for errors and erasures.
+The damage experiments come next.
 
 ## The field GF(256)
 
@@ -34,6 +34,16 @@ The encoder is systematic: a codeword is the message followed by the remainder
 of m(x)·xⁿ⁻ᵏ divided by g(x) = ∏ (x − αⁱ), i = 0 … n−k−1. The tests cross-check
 it against the `reedsolo` library, which is used in tests only. They also list
 all codewords of a small code to confirm that its minimum distance is n − k + 1.
+
+## Decoder
+
+The decoder computes syndromes, finds the error locator with Berlekamp–Massey,
+its roots with a Chien search, and the error values with Forney's formula. Known
+damage (erasures) is removed from the syndromes first. Decoding succeeds
+whenever 2·errors + erasures ≤ n − k. Beyond that bound it either reports failure
+or returns a different codeword that lies within the bound. The tests compare
+the decoder with an exhaustive search over small codes, and with `reedsolo`
+within the bound.
 
 ## Development
 

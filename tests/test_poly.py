@@ -188,3 +188,30 @@ def test_division_gives_parity_of_qr_hello_world_1m():
     message = [32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17]
     parity = [196, 35, 39, 119, 235, 215, 231, 226, 93, 23]
     assert poly.divmod(message + [0] * 10, generator(10))[1] == parity
+
+
+# --- formal derivative ----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("p", "expected"),
+    [
+        ([5, 6, 7, 8], [5, 0, 7]),  # 3 = 1 and 2 = 0 in characteristic 2
+        ([9, 3, 1], [3]),
+        ([4, 0], [4]),
+        ([4], [0]),
+        ([0], [0]),
+    ],
+)
+def test_derivative(p, expected):
+    assert poly.derivative(p) == expected
+
+
+def test_derivative_satisfies_the_product_rule():
+    polys = random_polys(30)
+    for p, q in zip(polys, reversed(polys)):
+        left = poly.derivative(poly.mul(p, q))
+        right = poly.add(
+            poly.mul(poly.derivative(p), q), poly.mul(p, poly.derivative(q))
+        )
+        assert left == right
