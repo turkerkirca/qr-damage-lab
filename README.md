@@ -4,14 +4,30 @@
 
 This project builds Reed–Solomon coding from scratch and uses Monte Carlo
 damage experiments to compare its theoretical limits with simulation.
+The core code uses only numpy.
 
-## Status
+## Results in brief
 
-Phase 1 (done): arithmetic in the finite field GF(256), and polynomials over it.
-Phase 2 (done): Reed–Solomon encoder, and decoder for errors and erasures.
-Phase 3 (done): random damage, simulation against theory.
-Phase 4 (done): burst damage, with and without interleaving.
-The damage map comes next.
+- **Random damage follows the theory.** With modules flipped independently, the
+  binomial formula predicts decoding success; 121 of 125 simulated points lie
+  within 1.96 standard errors of it. Level H survives 2% flipped modules 99% of
+  the time.
+- **Bursts are milder than scattered damage.** Reed–Solomon counts damaged
+  symbols, not modules, and a stain puts many modules into few symbols.
+- **Interleaving is what makes bursts harmless.** At level H of a version 4
+  symbol, every stain up to 12 × 12 modules is decoded wherever it falls;
+  without interleaving the limit is 5 × 5.
+
+## Layout
+
+```
+src/rs/           GF(256), polynomials, encoder, decoder
+src/qr/           where codewords sit in a QR symbol (versions 1 to 6)
+src/experiments/  random damage, burst damage, damage map
+tests/            pytest suite; reedsolo and qrcode are used here only
+notebooks/        one notebook that walks through everything
+figures/          the figures in this README
+```
 
 ## The field GF(256)
 
@@ -115,14 +131,79 @@ damage to them is ignored. Only levels with blocks of equal length are used.
 
 To reproduce (takes several minutes): `.venv/bin/python -m experiments.burst_damage`
 
+## Damage map: where a stain hurts
+
+A 13 × 13 stain, one size above the largest that is always decoded at level H,
+is centred on every module of a version 4 symbol in turn. The map shows how many
+more symbols the worst block could still lose. Every centre is computed exactly.
+
+![Block layout and margin map, with and without interleaving](figures/damage_map.png)
+
+With interleaving, the four blocks are mixed module by module, and the stain is
+decoded from 94% of centres. The failures lie in thin horizontal bands in the
+middle: there the stain damages 27 to 31 symbols, close to the 32 that the four
+blocks can absorb together, and they do not split evenly, so one block takes 9 or
+10. Without interleaving, each block is a solid region, and the same stain is
+decoded from only 27% of centres. All of them lie within 6 modules of the edge,
+where part of the stain falls outside the symbol or on function patterns.
+
+To reproduce (takes seconds): `.venv/bin/python -m experiments.damage_map`
+
+## Notebook
+
+[`notebooks/qr_damage_lab.ipynb`](notebooks/qr_damage_lab.ipynb) walks through
+the field, the encoder and decoder, and all three experiments with smaller trial
+counts. It runs end to end in under a minute.
+
+## Limitations
+
+- **Damage inverts modules.** A real stain or scratch blackens or whitens them,
+  so about half the covered modules keep their value. The model is pessimistic.
+- **Function patterns are assumed intact.** Finder, timing, alignment and format
+  patterns are never damaged here. In practice, damage to them can stop a reader
+  before error correction starts.
+- **The decoder uses the full capacity t.** The standard reserves part of the
+  parity of some small symbols to detect wrong decodings (version 1-L corrects 2
+  symbols, not 3), so a standard reader can give up earlier.
+- **Only blocks of equal length.** Levels whose blocks differ in length, such
+  as version 5-Q, are not handled by the interleaver.
+- **Versions 1 to 6 only.** Larger versions have more alignment patterns and
+  version information, which the layout code does not draw.
+- **No masking, no image processing.** Under the inversion model a mask does not
+  change which symbols a damage pattern hits, since both are XOR patterns.
+  Reading a camera image is out of scope.
+
+## Sources
+
+1. I. S. Reed and G. Solomon, "Polynomial codes over certain finite fields",
+   *Journal of the SIAM* 8(2), 300–304, 1960.
+2. E. R. Berlekamp, *Algebraic Coding Theory*, McGraw-Hill, 1968.
+3. J. L. Massey, "Shift-register synthesis and BCH decoding", *IEEE Transactions
+   on Information Theory* 15(1), 122–127, 1969.
+4. R. T. Chien, "Cyclic decoding procedures for Bose–Chaudhuri–Hocquenghem
+   codes", *IEEE Transactions on Information Theory* 10(4), 357–363, 1964.
+5. G. D. Forney, "On decoding BCH codes", *IEEE Transactions on Information
+   Theory* 11(4), 549–557, 1965.
+6. S. Lin and D. J. Costello, *Error Control Coding*, 2nd ed., Pearson, 2004.
+7. E. B. Wilson, "Probable inference, the law of succession, and statistical
+   inference", *Journal of the American Statistical Association* 22(158),
+   209–212, 1927.
+8. ISO/IEC 18004:2015, *QR Code bar code symbology specification*. Not consulted
+   directly: block sizes come from the
+   [Thonky QR code tutorial](https://www.thonky.com/qr-code-tutorial/) and are
+   checked against symbols made by the `qrcode` library.
+9. [Reed–Solomon codes for coders](https://en.wikiversity.org/wiki/Reed%E2%80%93Solomon_codes_for_coders),
+   Wikiversity.
+
 ## Development
 
 Requires Python 3.11 or newer.
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e ".[dev]"
+.venv/bin/pip install -e ".[dev,notebook]"
 .venv/bin/pytest
+.venv/bin/jupyter nbconvert --to notebook --execute notebooks/qr_damage_lab.ipynb --output /tmp/check.ipynb
 ```
 
 ## License

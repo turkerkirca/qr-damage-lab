@@ -13,6 +13,7 @@ dependencies = ["numpy", "matplotlib"]
 
 [project.optional-dependencies]
 dev = ["pytest", "reedsolo", "qrcode"]
+notebook = ["jupyter"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
