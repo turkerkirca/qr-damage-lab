@@ -17,13 +17,16 @@ The core code uses only numpy.
 - **Interleaving is what makes bursts harmless.** At level H of a version 4
   symbol, every stain up to 12 × 12 modules is decoded wherever it falls;
   without interleaving the limit is 5 × 5.
+- **List decoding goes past half the minimum distance.** The Guruswami–Sudan
+  decoder corrects 11 instead of 8 damaged symbols in the level H block of a
+  version 1 symbol. In 7 200 trials it never returned more than one candidate.
 
 ## Layout
 
 ```
-src/rs/           GF(256), polynomials, encoder, decoder
+src/rs/           GF(256), polynomials, encoder, decoder, list decoder
 src/qr/           where codewords sit in a QR symbol (versions 1 to 6)
-src/experiments/  random damage, burst damage, damage map
+src/experiments/  random damage, burst damage, damage map, list decoding
 tests/            pytest suite; reedsolo and qrcode are used here only
 notebooks/        one notebook that walks through everything
 figures/          the figures in this README
@@ -149,11 +152,55 @@ where part of the stain falls outside the symbol or on function patterns.
 
 To reproduce (takes seconds): `.venv/bin/python -m experiments.damage_map`
 
+## List decoding beyond half the minimum distance
+
+Beyond t errors a received word can lie close to several codewords, so no
+decoder can promise a single answer. A list decoder returns all codewords within
+a larger radius τ. This one follows Guruswami and Sudan:
+
+1. The code is first rewritten as evaluations of polynomials: a word is a
+   codeword exactly when its symbol of degree j is v_j · h(α^j) for one h of
+   degree < k, with fixed multipliers v_j = α^j ∏_{s=n}^{254} (α^j − α^s).
+2. **Interpolation:** solve a linear system over GF(256) for a nonzero Q(x, y)
+   of low weighted degree that vanishes with multiplicity r at every point
+   (α^j, y_j / v_j).
+3. **Root finding:** every h that agrees with enough points makes y − h(x)
+   divide Q. The Roth–Ruckenstein method finds them coefficient by coefficient.
+
+Larger r gives a larger radius but a system with n·r(r+1)/2 equations. With r
+at most 6, the radius for the 26-symbol block of version 1 is:
+
+| Level | k | t (unique) | τ (list) | r | n − √(n(k−1)) |
+|---|---|---|---|---|---|
+| L | 19 | 3 | 4 | 5 | 4.37 |
+| M | 16 | 5 | 5 | – | 6.25 (needs r = 10 to reach 6) |
+| Q | 13 | 6 | 7 | 2 | 8.34 (needs r = 9 to reach 8) |
+| H | 9 | 8 | 11 | 6 | 11.58 |
+
+![Unique and list decoding under random damage](figures/list_decoding.png)
+
+The sent word is in the list exactly when at most τ symbols are damaged, so the
+binomial formula holds with τ in place of t. All 14 testable points lie within
+1.96 standard errors of it. At level H with 5% of modules flipped, the unique
+decoder succeeds in 45% of trials and the list decoder in 90%. In all 7 200
+trials the list held at most one codeword, so in practice the list decoder
+returned a unique answer even beyond t.
+
+The tests compare the list with an exhaustive search over all 65 536 codewords
+of an (8, 2) code, and check a word that lies between two codewords.
+
+Limitations: a QR reader has no use for a list with several candidates unless
+it can choose between them (for example by a checksum in the data). One decode
+takes up to 0.7 s in pure Python. The radius proof gives only a lower bound,
+τ > n − 1 − √(n(k−1)(1 + 1/r)); the upper limit was checked numerically.
+
+To reproduce (takes about 35 minutes): `.venv/bin/python -m experiments.list_decoding`
+
 ## Notebook
 
 [`notebooks/qr_damage_lab.ipynb`](notebooks/qr_damage_lab.ipynb) walks through
-the field, the encoder and decoder, and all three experiments with smaller trial
-counts. It runs end to end in under a minute.
+the field, the encoder and decoder, the experiments with smaller trial counts,
+and a list decoding example. It runs end to end in under a minute.
 
 ## Limitations
 
@@ -192,7 +239,15 @@ counts. It runs end to end in under a minute.
    directly: block sizes come from the
    [Thonky QR code tutorial](https://www.thonky.com/qr-code-tutorial/) and are
    checked against symbols made by the `qrcode` library.
-9. [Reed–Solomon codes for coders](https://en.wikiversity.org/wiki/Reed%E2%80%93Solomon_codes_for_coders),
+9. M. Sudan, "Decoding of Reed Solomon codes beyond the error-correction
+   bound", *Journal of Complexity* 13(1), 180–193, 1997.
+10. V. Guruswami and M. Sudan, "Improved decoding of Reed–Solomon and
+    algebraic-geometry codes", *IEEE Transactions on Information Theory* 45(6),
+    1757–1767, 1999.
+11. R. M. Roth and G. Ruckenstein, "Efficient decoding of Reed–Solomon codes
+    beyond half the minimum distance", *IEEE Transactions on Information Theory*
+    46(1), 246–257, 2000.
+12. [Reed–Solomon codes for coders](https://en.wikiversity.org/wiki/Reed%E2%80%93Solomon_codes_for_coders),
    Wikiversity.
 
 ## Development
